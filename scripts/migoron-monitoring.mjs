@@ -6,7 +6,8 @@
 //      <OUT_DIR>/reviews/YYYY-MM-DD.md と <OUT_DIR>/latest-review.md に書く。
 //
 // 環境変数: CRON_SECRET（必須）, BASE_URL（既定 https://motionimaging.vercel.app）,
-//           OUT_DIR（既定 monitoring-data）, REVIEW（"true"で強制的にレビューを書く）
+//           OUT_DIR（既定 monitoring-data）, REVIEW（"true"で強制的にレビューを書く）,
+//           EXPORT_DAYS（取得日数。既定14、埋め戻しは最大60＝APIの上限）
 // 依存パッケージなし（Node 20以上）。
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -112,16 +113,18 @@ function reviewMarkdown(data, today) {
 
 async function main() {
   if (!SECRET) {
-    console.error('CRON_SECRET が未設定です。GitHubのリポジトリ設定 → Secrets and variables → Actions に、Vercelと同じ値で CRON_SECRET を登録してください。');
+    // ::error:: でActionsの実行画面（Annotations）に理由が出るようにする
+    console.error('::error::CRON_SECRET が未設定です。GitHubのリポジトリ設定 → Secrets and variables → Actions に、Vercelと同じ値で CRON_SECRET を登録してください。');
     process.exit(1);
   }
   await mkdir(join(OUT_DIR, 'reviews'), { recursive: true });
 
-  const { rows } = await api('export=1&days=14');
+  const days = Math.min(60, Math.max(1, Number(process.env.EXPORT_DAYS) || 14));
+  const { rows } = await api(`export=1&days=${days}`);
   const csvPath = join(OUT_DIR, 'predictions.csv');
   const existing = await readFile(csvPath, 'utf8').catch(() => '');
   await writeFile(csvPath, mergeRows(existing, rows));
-  console.log(`predictions.csv: ${rows.length}行を反映`);
+  console.log(`predictions.csv: 直近${days}日・${rows.length}行を反映`);
 
   const today = jstToday();
   const day = Number(today.slice(8, 10));
