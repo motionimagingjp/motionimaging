@@ -12,6 +12,10 @@ on:
         description: '日付に関係なくレビューを書く'
         type: boolean
         default: false
+      days:
+        description: '取得する日数（欠けた記録の埋め戻しは60まで。通常は14）'
+        type: number
+        default: 14
 
 permissions:
   contents: write
@@ -24,22 +28,23 @@ jobs:
   record:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: migoron-monitoring
           path: monitoring-data
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
 
       - name: 記録を更新
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           OUT_DIR: monitoring-data
           REVIEW: ${{ inputs.review }}
+          EXPORT_DAYS: ${{ inputs.days }}
         run: node scripts/migoron-monitoring.mjs
 
       - name: コミット
