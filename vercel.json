@@ -13,22 +13,6 @@
       "schedule": "15 12 * * *"
     },
     {
-      "path": "/api/post-sukuado-morning",
-      "schedule": "30 22 * * *"
-    },
-    {
-      "path": "/api/post-sukuado-morning-question",
-      "schedule": "31 22 * * *"
-    },
-    {
-      "path": "/api/post-sukuado-night",
-      "schedule": "0 13 * * *"
-    },
-    {
-      "path": "/api/post-sukuado-promo",
-      "schedule": "1 13 * * *"
-    },
-    {
       "path": "/api/post-jake-ai-morning",
       "schedule": "30 22 * * *"
     },
@@ -43,6 +27,22 @@
     {
       "path": "/api/check-fuji-camera",
       "schedule": "20 23 * * *"
+    },
+    {
+      "path": "/api/post-nisa-youtube",
+      "schedule": "15 22 * * *"
+    },
+    {
+      "path": "/api/post-nisa-youtube",
+      "schedule": "15 0 * * *"
+    },
+    {
+      "path": "/api/post-nisa-youtube",
+      "schedule": "15 3 * * *"
+    },
+    {
+      "path": "/api/scad-cleanup",
+      "schedule": "0 18 * * *"
     }
   ],
   "git": {
