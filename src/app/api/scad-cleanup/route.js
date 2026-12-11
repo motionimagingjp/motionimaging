@@ -110,7 +110,14 @@ export async function GET(request) {
           report.stoppedBy = 'レート制限（次回続き）';
           break;
         }
-        // 既に消えている等はそのまま捨てる
+        const code = e && (e.code || (e.data && e.data.status));
+        if (code === 404) continue; // 既に消えている投稿は捨てる
+        // それ以外（認証・権限・課金など）は消さずに戻して止める。キューを空振りで減らさない
+        await redis.lpush(QUEUE, id);
+        const detail = e && e.data ? JSON.stringify(e.data).slice(0, 300) : '';
+        report.stoppedBy = 'Xエラー: ' + (e.message || String(e)) + (detail ? ' | ' + detail : '');
+        console.error('[scad-cleanup] 削除失敗', id, report.stoppedBy);
+        break;
       }
     }
 
@@ -125,6 +132,7 @@ export async function GET(request) {
     const detail = e && e.data ? JSON.stringify(e.data).slice(0, 300) : '';
     const msg = (e.message || String(e)) + (detail ? ' | ' + detail : '');
     await redis.set(REPORT, { ...report, error: msg });
+    console.error('[scad-cleanup] fatal', msg);
     await recordJobStatus('scad_cleanup', { fatalError: msg });
     return json({ error: msg, ...report }, 500);
   }

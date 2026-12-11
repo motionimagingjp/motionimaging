@@ -4,7 +4,7 @@
 // 投稿先：旧スクアドのXアカウント（NISA用に転用）。環境変数は SCAD_X_* をそのまま使う。
 // 仕組み：
 //  - YouTubeの公開RSS（APIキー不要）から新着動画を取得
-//  - 直近3日以内に公開され、まだXに紹介していない動画のうち一番古い1本を投稿
+//  - 直近3日以内に公開され、まだXに紹介していない動画のうち一番新しい1本を投稿
 //  - 1回の実行で最大1本。投稿成功後にRedisの「紹介済み」に記録
 //  - 1日3回（7:15 / 9:15 / 12:15 JST）走るので、公開が遅れた日も拾える
 //  - ?key= / ?dry=1 / ?report=1 / ?video=<ID>（指定動画を強制投稿）
@@ -128,7 +128,7 @@ export async function GET(request) {
     } else {
       const recent = feed
         .filter((v) => v.published && now - new Date(v.published).getTime() <= WINDOW_MS)
-        .sort((a, b) => new Date(a.published) - new Date(b.published));
+        .sort((a, b) => new Date(b.published) - new Date(a.published)); // 新しい順：当日の動画を最優先
       for (const v of recent) {
         const done = await redis.sismember(POSTED_SET, v.id);
         if (!done) { target = v; break; }
@@ -174,6 +174,7 @@ export async function GET(request) {
       const detail = lastErr && lastErr.data ? JSON.stringify(lastErr.data).slice(0, 300) : '';
       const errMsg = 'error: ' + (lastErr ? lastErr.message : 'unknown') + (detail ? ' | ' + detail : '');
       await redis.set(REPORT_KEY, { at: new Date().toISOString(), video: target.id, result: errMsg, weighted: w });
+      console.error('[nisa-youtube] X投稿失敗', target.id, errMsg);
       await recordJobStatus('nisa_youtube', { main: { X: errMsg } });
       return json({ result: errMsg, video: target, text }, 500);
     }
@@ -181,8 +182,10 @@ export async function GET(request) {
     await redis.sadd(POSTED_SET, target.id);
     await redis.set(REPORT_KEY, { at: new Date().toISOString(), video: target.id, tweetId, weighted: w });
     await recordJobStatus('nisa_youtube', { main: { X: 'ok' }, note: target.title });
+    console.log('[nisa-youtube] ok', target.id, tweetId);
     return json({ result: 'ok', tweetId, video: target, text, weighted: w });
   } catch (e) {
+    console.error('[nisa-youtube] fatal', e && e.message);
     await recordJobStatus('nisa_youtube', { fatalError: e.message });
     return json({ error: e.message }, 500);
   }
