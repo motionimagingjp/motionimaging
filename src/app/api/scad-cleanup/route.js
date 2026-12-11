@@ -32,16 +32,20 @@ function isRateLimit(err) {
   return err && (err.code === 429 || /429|Too Many/i.test(err.message || ''));
 }
 
+// これより前の投稿だけ消す（NISA転用後の投稿は守る）
+const CUTOFF = new Date(process.env.SCAD_CLEANUP_CUTOFF || '2026-12-10T00:00:00Z').getTime();
+const isOld = (t) => !t.created_at || new Date(t.created_at).getTime() < CUTOFF;
+
 async function collectIds(xClient) {
   const me = await xClient.v2.me();
   const ids = [];
-  const timeline = await xClient.v2.userTimeline(me.data.id, { max_results: 100 });
-  for (const t of timeline.tweets) ids.push(t.id);
+  const timeline = await xClient.v2.userTimeline(me.data.id, { max_results: 100, 'tweet.fields': ['created_at'] });
+  for (const t of timeline.tweets) if (isOld(t)) ids.push(t.id);
   let page = timeline;
   while (!page.done && ids.length < 3200) {
     try {
       page = await page.next();
-      for (const t of page.tweets) ids.push(t.id);
+      for (const t of page.tweets) if (isOld(t)) ids.push(t.id);
     } catch (e) {
       if (isRateLimit(e)) break; // 取れた分だけで進める
       throw e;
