@@ -30,7 +30,7 @@
     },
     {
       "path": "/api/post-nisa-youtube",
-      "schedule": "15 22 * * *"
+      "schedule": "15 23 * * *"
     },
     {
       "path": "/api/post-nisa-youtube",
