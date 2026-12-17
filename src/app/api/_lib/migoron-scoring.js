@@ -146,13 +146,22 @@ export function cloudSeaRaw({ dawnWeatherCode, dawnWindAvg, dawnHumidityAvg, diu
 
 // 富士山指数: 早朝の雲量（低層・中層を重視）と視程、逆さ富士が狙える
 // スポットは風速3m/s以下でボーナス。
+// 視程による補正。以前は10km未満を一律-20にしていたため、視程0.6kmの霧の朝でも
+// 雲が少なければ70%以上が出ていた（2026-12のライブカメラ判定で、新道峠の
+// 「予測70〜74% → 実際は見えず」が続いた）。低いほど段階的に重く引く。
+export function visibilityAdjustment(visibilityM) {
+  if (visibilityM >= 20000) return 15;
+  if (visibilityM >= 10000) return 5;
+  if (visibilityM >= 5000) return -10;
+  if (visibilityM >= 2000) return -25;
+  return -40;
+}
+
 export function scoreFuji({ dawnWeatherCode, cloudLowAvg, cloudMidAvg, cloudHighAvg, visibilityAvg, humidityAvg, windAvg, reflection }) {
   let score = 70;
   const weightedCloud = cloudLowAvg * 0.5 + cloudMidAvg * 0.3 + cloudHighAvg * 0.2;
   score += (50 - weightedCloud) * 0.6;
-  if (visibilityAvg >= 20000) score += 15;
-  else if (visibilityAvg >= 10000) score += 5;
-  else score -= 20;
+  score += visibilityAdjustment(visibilityAvg);
   score += humidityAvg <= 60 ? 5 : humidityAvg >= 85 ? -5 : 0;
   if (reflection && windAvg <= 3) score += 10;
   if (dawnWeatherCode >= 51) score -= 40; // 雨・霧雨など
