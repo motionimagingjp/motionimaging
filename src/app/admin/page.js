@@ -40,10 +40,10 @@ const INPUT_LABEL = {
 const PLAN_LABEL = { free: '無料', spot: 'スポット', light: 'ライト', pro: 'プロ' };
 const MODE_LABEL = { matching: 'マッチング', checkin_only: '受付のみ' };
 
-function jobState(status, now) {
+function jobState(status, now, staleHours) {
   if (!status) return { tone: 'gray', text: '記録なし' };
   if (!status.ok) return { tone: 'red', text: '失敗' };
-  if (now - Date.parse(status.at) > STALE_MS) return { tone: 'red', text: '止まっている可能性' };
+  if (now - Date.parse(status.at) > (staleHours ? staleHours * 3600000 : STALE_MS)) return { tone: 'red', text: '止まっている可能性' };
   if (status.warnings && status.warnings.length > 0) return { tone: 'yellow', text: '一部注意' };
   return { tone: 'green', text: '正常' };
 }
@@ -138,7 +138,7 @@ export default async function AdminPage() {
         .sort((a, b) => (a.targetDate < b.targetDate ? 1 : a.targetDate > b.targetDate ? -1 : 0))
     : [];
 
-  const jobRows = Array.isArray(jobs) ? jobs.map((j) => ({ ...j, state: jobState(j.status, now) })) : [];
+  const jobRows = Array.isArray(jobs) ? jobs.map((j) => ({ ...j, state: jobState(j.status, now, j.staleHours) })) : [];
   const tokenRows = tokens.map((t) => ({ ...t, state: tokenState(t) }));
   const problems =
     jobRows.filter((j) => j.state.tone === 'red').length +

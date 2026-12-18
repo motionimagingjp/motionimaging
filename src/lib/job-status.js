@@ -7,7 +7,8 @@ const redis = new Redis({
   token: process.env.KV_REST_API_TOKEN,
 });
 
-// schedule は vercel.json の UTC cron を JST に直したもの
+// schedule は vercel.json の UTC cron を JST に直したもの。
+// staleHours: 管理画面で「止まっている可能性」とする経過時間（既定26時間。毎日でないcron用）
 export const JOBS = [
   { id: 'ig_motion',               label: 'Instagram @motion.imaging',   schedule: '毎朝 6:00' },
   { id: 'ig_jake',                 label: 'Instagram @jake_images_',     schedule: '毎朝 6:10' },
@@ -20,7 +21,7 @@ export const JOBS = [
   { id: 'jake_ai_night',           label: 'X jake 生成AI 夜',             schedule: '毎晩 22:00' },
   { id: 'jake_ai_diary',           label: 'X jake 30日振り返り',          schedule: '毎晩 22:00' },
   { id: 'verify_predictions',      label: 'ミゴロン予報の答え合わせ',      schedule: '毎晩 22:40' },
-  { id: 'ig_lab_token',            label: 'Instagram @motion.imaging.lab トークン更新', schedule: '毎週火曜 3:00' },
+  { id: 'ig_lab_token',            label: 'Instagram @motion.imaging.lab トークン更新', schedule: '毎週火曜 3:00', staleHours: 8 * 24 },
   { id: 'fuji_camera',             label: 'ミゴロン 富士山ライブカメラ判定', schedule: '毎朝 8:20' },
 ];
 
