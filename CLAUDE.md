@@ -46,6 +46,8 @@ src/app/
     last-report/            直近の投稿結果確認用
     verify-predictions/     ミゴロン指数の答え合わせcron(毎晩22:40 JST)。投稿はしない
     check-fuji-camera/      富士山が実際に見えたかをライブカメラ画像+Geminiで判定するcron(毎朝8:20 JST)
+    post-lab-reel/          Instagram @motion.imaging.lab へのリール投稿API(POST、x-post-secret認証。cronではない)
+    refresh-lab-token/      @motion.imaging.lab の長期トークン自動更新cron(毎週火曜3:00 JST、更新後はRedisのig_lab_tokenに保存)
     shared-about/           about情報をpartyconnect等の他アプリと共有するAPI
 docs/
   jake_images_ai_trends_plan.md, jake_images_x_handover.md, partyconnect_requirements.md, migoron_accuracy_review.md
@@ -71,6 +73,9 @@ docs/
 | `X_ACCESS_TOKEN` / `X_ACCESS_SECRET` / `X_API_KEY` / `X_API_SECRET` | X | `post-daily`等 | motion |
 | `JAKE_X_ACCESS_TOKEN` / `JAKE_X_ACCESS_SECRET` / `JAKE_X_API_KEY` / `JAKE_X_API_SECRET` | X | `post-jake-ai-*` | jake(`JAKE_IMAGES_ACCESS_TOKEN`とは別物) |
 | `SCAD_X_ACCESS_TOKEN` / `SCAD_X_ACCESS_SECRET` / `SCAD_X_API_KEY` / `SCAD_X_API_SECRET` | X | `post-sukuado-*` | SCAD |
+| `IG_LAB_USER_ID` + `IG_LAB_TOKEN` | Instagram | `src/app/api/post-lab-reel/route.js`(リール) | @motion.imaging.lab。トークンは`src/lib/ig-lab-token.js`が自動更新しRedisを優先 |
+| `POST_SECRET` | - | `post-lab-reel`の認証(`x-post-secret`ヘッダー) | - |
+| `META_APP_ID` / `META_APP_SECRET` | Meta | `refresh-lab-token`(Facebookログイン方式のトークンの時だけ) | - |
 | `GEMINI_API_KEY` | Gemini | キャプション生成全般(共通) | - |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Upstash Redis | 重複投稿防止・画像ローテーション状態保存 | - |
 | `CRON_SECRET` | - | 全cronルートの認証(`Authorization: Bearer`またはURLクエリ`key`) | - |

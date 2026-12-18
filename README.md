@@ -25,6 +25,7 @@ Motion Imaging の公式サイト（Next.js 16 / Vercel Hobby）と、SNS自動�
 | 18:05 | `/api/post-evening` | X ミゴロン ＋Threads | 星空指数（実際の天気から算出） | `post-images/star/` |
 | 21:15 | `/api/post-daily` | X ミゴロン ＋Threads | 翌日の雲海指数・富士山指数（2本） | `post-images/cloud/` `fuji/` |
 | 22:40 | `/api/verify-predictions` | （投稿なし） | ミゴロン予報の答え合わせ（下記） | なし |
+| 毎週火 3:00 | `/api/refresh-lab-token` | （投稿なし） | Instagram @motion.imaging.lab の長期トークンを自動更新（下記） | なし |
 | 8:20 | `/api/check-fuji-camera` | （投稿なし） | 富士山が実際に見えたかをライブカメラで判定（下記） | なし |
 | 7:30 | `/api/post-sukuado-morning` | X スクアド ＋Threads | 朝枠 | なし |
 | 7:31 | `/api/post-sukuado-morning-question` | X スクアド ＋Threads | 朝の質問 | なし |
@@ -117,6 +118,7 @@ Motion Imaging の公式サイト（Next.js 16 / Vercel Hobby）と、SNS自動�
 | X スクアド | `SCAD_X_API_KEY` `SCAD_X_API_SECRET` `SCAD_X_ACCESS_TOKEN` `SCAD_X_ACCESS_SECRET` |
 | X jake_images | `JAKE_X_API_KEY` `JAKE_X_API_SECRET` `JAKE_X_ACCESS_TOKEN` `JAKE_X_ACCESS_SECRET` |
 | Instagram | `INSTAGRAM_ACCESS_TOKEN` `INSTAGRAM_BUSINESS_ACCOUNT_ID`（motion） / `JAKE_IMAGES_ACCESS_TOKEN` `JAKE_IMAGES_ACCOUNT_ID`（jake） |
+| Instagram .lab（リール） | `IG_LAB_USER_ID` `IG_LAB_TOKEN` `POST_SECRET`（`/api/post-lab-reel` の認証）／Facebookログイン方式のトークンのときだけ `META_APP_ID` `META_APP_SECRET`（自動更新に使う） |
 | Threads | `THREADS_MOTION_TOKEN`（ミゴロン・motion） `THREADS_JAKE_TOKEN`（jake） `THREADS_SUKUADO_TOKEN`（スクアド） |
 | 管理画面 | `ADMIN_PASSWORD` `PARTYCONNECT_SUPABASE_SECRET_KEY`（`PARTYCONNECT_SUPABASE_URL` は省略可） |
 | 画像枚数 | 上の画像表を参照 |
@@ -127,7 +129,7 @@ Motion Imaging の公式サイト（Next.js 16 / Vercel Hobby）と、SNS自動�
 
 ## Meta（Instagram / Threads）トークンの更新手順
 
-Metaのトークンは**約60日で切れる**。また、Facebook側のパスワード変更やセキュリティ判定で**期限前でも無効になる**（エラー `code=190`）。自動延長の仕組みはまだ無いので、管理画面の「SNSトークン」が「無効」になったら次の手順で更新する。
+Metaのトークンは**約60日で切れる**。また、Facebook側のパスワード変更やセキュリティ判定で**期限前でも無効になる**（エラー `code=190`）。@motion.imaging / @jake_images_ には自動延長の仕組みがまだ無いので、管理画面の「SNSトークン」が「無効」になったら次の手順で更新する（@motion.imaging.lab は下の「リール投稿」の自動更新がある）。
 
 1. [Meta for Developers](https://developers.facebook.com/) → マイアプリ
    - Instagram：**motionimaging_v2** → Instagram → APIのセットアップ → 「アクセストークンを生成」
@@ -137,6 +139,21 @@ Metaのトークンは**約60日で切れる**。また、Facebook側のパス�
 4. 管理画面で「有効」になっていることを確認する。
 
 **注意（Threads）**：同意画面には、ブラウザでThreadsにログインしているアカウントが出る。「jake_images_として続行」と出ているときに進むと、どの行のボタンを押してもjake用のトークンになる。motion用を作るときは、その画面に motion.imaging が表示されることを必ず確認する。
+
+---
+
+## Instagram @motion.imaging.lab へのリール投稿
+
+`POST /api/post-lab-reel`（cronではなく外部から呼ぶ）。ヘッダー `x-post-secret` が `POST_SECRET` と一致した時だけ動く。
+
+- 入力(JSON): `video_url`（公開mp4のhttps URL）, `caption`（任意）, `cover_url`（任意）
+- 処理: `/{IG_LAB_USER_ID}/media`（`media_type=REELS`, `share_to_feed=true`）→ `status_code` が `FINISHED` になるまで10秒おきに確認 → `/media_publish` → パーマリンク取得
+- 返り値: `{ ok, media_id, permalink }`。失敗時は `{ ok:false, stage, error }`（`stage` は input / config / create / status / publish / timeout）
+- 動画の処理待ちはVercelの実行時間上限（300秒）に収めるため約4分半で打ち切り、HTTP 202 と `container_id` を返す。少し待ってから同じAPIに `{"container_id":"..."}` を送ると続きから公開できる
+- 前回の結果は Redis の `last_lab_reel_report` に30日残る
+- トークンは `IGAA…`（Instagramログイン方式、`graph.instagram.com`）と `EAA…`（Facebookログイン方式、`graph.facebook.com`）のどちらでも動く（`src/lib/ig-lab-token.js`）
+
+**トークンの自動更新**: `/api/refresh-lab-token`（毎週火曜 3:00 JST）が長期トークンを更新し、Redis の `ig_lab_token` に保存する。以後はそちらを使う。`IG_LAB_TOKEN` を手で新しい値に差し替えた場合は、それを検知して環境変数の値に戻る。`IGAA…` はアプリシークレット不要、`EAA…` は `META_APP_ID` `META_APP_SECRET` が必要。期限切れ（60日間一度も更新できなかった場合）や、パスワード変更などで無効になった場合は自動では戻らないので、管理画面の「SNSトークン」と「自動投稿の稼働状況」で確認する。
 
 ---
 
