@@ -1,7 +1,9 @@
 // src/app/api/_lib/migoron-format.js
 // ============================================================
 // ミゴロン各指数の投稿文フォーマット（改善指示書P5）。
-//   ・1行目は結論型のフック（例:「明日の朝、竹田城跡で雲海が出そう☁️」）
+//   ・1行目は結論型のフック（例:「12月19日早朝、竹田城跡で雲海が出そう☁️」）
+//   ・「今朝」「明日の朝」は使わない（投稿を見た時間で意味が変わるため。2026-12-18 Jake指示）。
+//     日付が分かる時は「12月19日早朝」、無い時は「早朝」と書く
 //   ・「%」が何の数字か伝わるよう、見出しに「出現期待度」などの語を付ける
 // フックは算出済みスコアからコードで決める（Geminiは使わない。数値や
 // 結論が指数とずれる事故を防ぐため）。
@@ -28,7 +30,8 @@ const FAIR = 45;
 
 // kind: 'star' | 'cloud' | 'fuji' | 'flower'
 // ranked: スコア降順のスポット配列（先頭が最有力。flowerはflowerType/emojiを持つ）
-export function buildHook(kind, ranked) {
+export function buildHook(kind, ranked, dayLabel = '') {
+  const dawn = dayLabel ? `${dayLabel}早朝` : '早朝';
   const top = ranked[0];
   const name = shortSpotName(top.name);
   const best = top.score;
@@ -39,14 +42,14 @@ export function buildHook(kind, ranked) {
     return '今夜の星空観測は厳しそう…';
   }
   if (kind === 'cloud') {
-    if (best >= GOOD) return `明日の朝、${name}で雲海が出そう☁️`;
-    if (best >= FAIR) return `明日の朝、${name}で雲海に会えるかも☁️`;
-    return '明日の朝は雲海は期待薄…';
+    if (best >= GOOD) return `${dawn}、${name}で雲海が出そう☁️`;
+    if (best >= FAIR) return `${dawn}、${name}で雲海に会えるかも☁️`;
+    return `${dawn}の雲海は期待薄…`;
   }
   if (kind === 'fuji') {
-    if (best >= GOOD) return `明日の朝、${name}で富士山がくっきり🗻`;
-    if (best >= FAIR) return `明日の朝は${name}が一番見やすそう🗻`;
-    return '明日の朝の富士山は雲に隠れそう…';
+    if (best >= GOOD) return `${dawn}、${name}で富士山がくっきり🗻`;
+    if (best >= FAIR) return `${dawn}は${name}が一番見やすそう🗻`;
+    return `${dawn}の富士山は雲に隠れそう…`;
   }
   if (kind === 'flower') {
     const flower = top.flowerType || '花';

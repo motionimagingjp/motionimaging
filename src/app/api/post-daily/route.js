@@ -158,6 +158,7 @@ async function buildMemo(apiKey, kind, title, ranked, avgScore, defaultTime) {
     const prompt = `明日早朝の${title}のコンディションを一言でまとめてください。\n`
       + '算出済みの指数：' + ranked.map(s => `${s.name}=${s.score}%`).join('、') + '\n'
       + '【重要】上記の指数と矛盾しない内容にすること。数値を変更・追加しないこと。\n'
+      + '「今朝」「明日の朝」「明朝」という言い方は使わないこと（いつ読んでも通じるよう「早朝」と書く）。\n'
       + '20文字以内の日本語1文のみを出力（JSONやマークダウン不要）。';
     const raw = await callGemini(apiKey, prompt, 100);
     if (raw) memo = raw.replace(/\n/g, '').replace(/^["'`]|["'`]$/g, '').trim();
@@ -173,7 +174,7 @@ async function buildMemo(apiKey, kind, title, ranked, avgScore, defaultTime) {
 
 function buildTweetText(kind, title, dateLabel, ranked, memo, time, hashtag) {
   const build = (nameW, memoW) => {
-    let t = clipWeighted(buildHook(kind, ranked), 48) + '\n';
+    let t = clipWeighted(buildHook(kind, ranked, dateLabel), 48) + '\n';
     t += `${title}指数【` + dateLabel + '】' + SCORE_LABELS[kind] + '\n';
     for (const s of ranked) t += s.emoji + ' ' + clipWeighted(s.name, nameW) + '(' + s.score + '%)\n';
     if (memoW > 0) t += 'ミゴロンメモ：' + clipWeighted(memo, memoW) + '\n';
